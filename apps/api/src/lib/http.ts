@@ -116,7 +116,7 @@ export const csrfMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
   const method = c.req.method;
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
     const origin = c.req.header("origin");
-    if (origin && !config.corsOrigins.includes(origin)) throw new ApiError(403, "origin_not_allowed", "Request origin is not allowed");
+    if (origin && !config.allowedOrigins.includes(origin)) throw new ApiError(403, "origin_not_allowed", "Request origin is not allowed");
     const length = c.req.header("content-length");
     const hasBody = (length !== undefined && length !== "0") || c.req.header("transfer-encoding") !== undefined;
     if (hasBody && !(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) {

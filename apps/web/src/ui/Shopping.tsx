@@ -8,6 +8,7 @@ import { useApp } from "../store.tsx";
 import { EmptyState, navigate } from "./common.tsx";
 import { Icon } from "./icons.tsx";
 import { isAdminOf, SubjectChips, useSubject } from "./People.tsx";
+import { shareContent } from "../native.ts";
 
 /** Monday of the week that holds a day. */
 export function weekStart(date: string): string {
@@ -103,8 +104,7 @@ export function Shopping({ groupId }: { groupId?: string }) {
     const lines = list.items.filter((i) => !bought.has(i.foodId)).map((i) => `• ${i.description}: ${amount(i)}`);
     const text = `${t("shop.title")} (${formatDay(week, { day: "numeric", month: "short" })} – ${formatDay(to, { day: "numeric", month: "short" })})\n${lines.join("\n")}`;
     try {
-      if (navigator.share) await navigator.share({ text });
-      else {
+      if (!(await shareContent({ text }))) {
         await navigator.clipboard.writeText(text);
         setNote(t("shop.copied"));
       }

@@ -1,0 +1,30 @@
+# Simulator walkthrough, part 2: enter the code, accept the privacy notice, visit the main screens.
+appId: com.thebetterplate.app
+---
+- tapOn: "Code"
+- inputText: ${CODE}
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "I'm 18 or older"
+    timeout: 30000
+- takeScreenshot: 02-privacy-notice
+- tapOn: "I'm 18 or older"
+- tapOn: "Agree and continue"
+- extendedWaitUntil:
+    visible: "Let's cook something"
+    timeout: 30000
+- takeScreenshot: 03-kitchen
+- tapOn: "Explore"
+- waitForAnimationToEnd
+- takeScreenshot: 04-explore
+- tapOn: "You"
+- waitForAnimationToEnd
+- takeScreenshot: 05-you
+# Relaunch without clearing state: the Keychain session must survive a restart.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Let's cook something"
+    timeout: 60000
+- takeScreenshot: 06-still-signed-in-after-restart

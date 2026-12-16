@@ -9,6 +9,7 @@ import { RecipePhoto } from "./Photos.tsx";
 import { Icon } from "./icons.tsx";
 import { disclosureText, NutrientLine } from "./Nutrition.tsx";
 import { dateLocale, nutrientName, t as translate, useT, type MessageKey } from "../i18n.ts";
+import { IS_NATIVE, shareContent } from "../native.ts";
 
 const EXPIRY: { value: string; label: MessageKey }[] = [
   { value: "", label: "share.untilRevoke" },
@@ -103,11 +104,11 @@ export function ShareSheet({ recipe, onClose }: { recipe: LocalRecipe; onClose: 
           <label htmlFor="share-url">{t("share.link")}</label>
           <input id="share-url" readOnly value={created.url} onFocus={(e) => e.currentTarget.select()} />
           <div className="sheet-actions">
-            {"share" in navigator && (
+            {(IS_NATIVE || "share" in navigator) && (
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() => void navigator.share({ title: body.title, text: body.title, url: created.url }).catch(() => {})}
+                onClick={() => void shareContent({ title: body.title, text: body.title, url: created.url })}
               >
                 <Icon name="share" size={18} /> {t("share.shareNative")}
               </button>

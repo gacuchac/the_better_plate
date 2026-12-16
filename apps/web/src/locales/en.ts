@@ -380,6 +380,7 @@ export const en = {
   // Cook mode
   "cook.timer": "Timer",
   "cook.timesUp": "Time's up",
+  "cook.timerAlert": "Your cooking timer has finished.",
   "cook.reset": "Reset",
   "cook.pause": "Pause",
   "cook.start": "Start",

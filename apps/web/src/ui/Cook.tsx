@@ -17,6 +17,7 @@ import { navigate } from "./common.tsx";
 import { MealTimerBar } from "./Cooking.tsx";
 import { Icon } from "./icons.tsx";
 import { tOr, useT } from "../i18n.ts";
+import { buzz, keepAwake, scheduleTimerAlert } from "../native.ts";
 
 const ruleLabel = (rule: SafetyRule) => tOr(`safety.${rule.id}.label`, rule.label);
 const ruleNote = (rule: SafetyRule) => (rule.note === null ? "" : tOr(`safety.${rule.id}.note`, rule.note));
@@ -27,13 +28,16 @@ const ruleTemp = (rule: SafetyRule) =>
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
-/** Keeps the screen awake while cooking, where the browser allows it. */
+/** Keeps the screen awake while cooking: the native keep-awake in the iPhone app, the browser's wake lock elsewhere. */
 function useWakeLock() {
   useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    nav.wakeLock?.request("screen").then((l) => (lock = l), () => {});
-    return () => void lock?.release().catch(() => {});
+    let release: (() => void) | null = null;
+    let live = true;
+    void keepAwake().then((r) => (live ? (release = r) : r()));
+    return () => {
+      live = false;
+      release?.();
+    };
   }, []);
 }
 
@@ -41,20 +45,38 @@ function Timer({ seconds }: { seconds: number }) {
   const [left, setLeft] = useState(seconds);
   const [running, setRunning] = useState(false);
   const t = useT();
-  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Counts against the clock, not ticks, so time spent with the phone locked still counts.
+  const endsAt = useRef(0);
+  const cancelAlert = useRef<(() => void) | null>(null);
+  const stopAlert = () => {
+    cancelAlert.current?.();
+    cancelAlert.current = null;
+  };
   useEffect(() => {
     setLeft(seconds);
     setRunning(false);
   }, [seconds]);
   useEffect(() => {
     if (!running) return;
-    tick.current = setInterval(() => setLeft((l) => (l > 0 ? l - 1 : 0)), 1000);
-    return () => clearInterval(tick.current!);
+    endsAt.current = Date.now() + left * 1000;
+    // In the iPhone app, a notification tells the cook when time's up even with the phone locked.
+    let live = true;
+    void scheduleTimerAlert(new Date(endsAt.current), t("cook.timesUp"), t("cook.timerAlert")).then((cancel) => (live ? (cancelAlert.current = cancel) : cancel()));
+    const tick = setInterval(() => setLeft(Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000))), 250);
+    return () => {
+      live = false;
+      clearInterval(tick);
+      stopAlert();
+    };
+    // Re-arms only on start/pause; `left` at that moment is where the countdown resumes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
+  useEffect(() => () => stopAlert(), []);
   useEffect(() => {
     if (left === 0 && running) {
+      cancelAlert.current = null; // it has fired; nothing to cancel
       setRunning(false);
-      navigator.vibrate?.([200, 100, 200]);
+      void buzz();
     }
   }, [left, running]);
   return (

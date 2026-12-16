@@ -7,6 +7,7 @@ import { useT } from "../i18n.ts";
 import { useApp } from "../store.tsx";
 import { Sheet } from "./common.tsx";
 import { useAiSettings } from "./Companion.tsx";
+import { AuthImg } from "./AuthImg.tsx";
 
 const LICENSE_NAMES: Record<string, string> = { cc0: "CC0", pdm: "Public domain", by: "CC BY", "by-sa": "CC BY-SA" };
 export const licenseName = (license: string, version: string | null) => `${LICENSE_NAMES[license] ?? license}${version && license !== "pdm" && license !== "cc0" ? ` ${version}` : ""}`;
@@ -29,9 +30,9 @@ export function RecipePhoto({ image, compact = false, signedIn = false }: { imag
     <figure className={`recipe-photo${compact ? " compact" : ""}`} data-testid="recipe-photo">
       {"url" in image ? (
         // A shared recipe's photo is public, so no cookies go with it; a community photo needs sign-in.
-        <img src={image.url} alt={image.alt} loading="lazy" crossOrigin={signedIn ? "use-credentials" : undefined} />
+        <AuthImg src={image.url} alt={image.alt} loading="lazy" signedIn={signedIn} />
       ) : (
-        <img src={imageUrl(image.id)} alt={image.alt} loading="lazy" crossOrigin="use-credentials" />
+        <AuthImg src={imageUrl(image.id)} alt={image.alt} loading="lazy" />
       )}
       <figcaption className="photo-credit" data-testid="photo-credit">
         {image.kind === "upload" ? (

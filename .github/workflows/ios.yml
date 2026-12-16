@@ -1,0 +1,117 @@
+name: iOS
+
+# Builds the iPhone app on a GitHub-hosted Mac, runs it in the iOS simulator against a local API,
+# signs in through the real screens and uploads screenshots. No Apple account or signing is needed:
+# the simulator build is unsigned. TestFlight upload is a separate, later job (ADR-016).
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "apps/ios/**"
+      - "apps/web/**"
+      - "apps/api/src/auth.ts"
+      - "apps/api/src/app.ts"
+      - "apps/api/src/config.ts"
+      - "apps/api/src/lib/http.ts"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Build and run in the iOS simulator
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      PUBLIC_API_URL: http://localhost:4000
+      REVIEW_EMAIL: simulator@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Toolchain versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          node -v
+
+      - name: PostgreSQL
+        run: |
+          brew install postgresql@16
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+          brew services start postgresql@16
+
+      - name: Set up the app and database
+        run: bash scripts/bootstrap.sh
+
+      - name: Start the local API
+        run: |
+          nohup pnpm --filter @betterplate/api dev > api.log 2>&1 &
+          for _ in $(seq 1 60); do curl -sf http://localhost:4000/v1/health/ready >/dev/null && exit 0; sleep 2; done
+          cat api.log; exit 1
+
+      - name: Build the web bundle and copy it into the iOS project
+        working-directory: apps/ios
+        run: pnpm run sync
+
+      - name: Build the app for the simulator (unsigned)
+        working-directory: apps/ios/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -40
+          test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+
+      - name: Boot a simulator and install the app
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))] | last | .udid')
+          echo "Using simulator $UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Walk through sign-in and the main screens
+        working-directory: apps/ios/maestro
+        run: |
+          mkdir -p shots
+          maestro --device "$UDID" test --test-output-dir shots -e EMAIL="$REVIEW_EMAIL" 1-request-code.yaml
+          CODE=""
+          for _ in $(seq 1 20); do
+            CODE=$(curl -s "http://localhost:4000/v1/dev/mailbox?email=$REVIEW_EMAIL" \
+              | jq -r '.messages[0].subject // ""' | grep -oE '[0-9]{6}' | head -1 || true)
+            [ -n "$CODE" ] && break; sleep 1
+          done
+          test -n "$CODE" || { echo "no sign-in code arrived"; exit 1; }
+          maestro --device "$UDID" test --test-output-dir shots -e CODE="$CODE" 2-sign-in.yaml
+
+      - name: Final simulator screenshot
+        if: always()
+        run: xcrun simctl io "$UDID" screenshot apps/ios/maestro/shots/99-last-screen.png || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator-screenshots
+          path: |
+            apps/ios/maestro/*.png
+            apps/ios/maestro/shots/**
+            api.log
+          if-no-files-found: warn

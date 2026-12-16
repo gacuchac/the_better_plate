@@ -8,6 +8,7 @@ import { useApp } from "../store.tsx";
 import { ExpandableText, navigate, Sheet } from "./common.tsx";
 import { Icon } from "./icons.tsx";
 import { PhotoSheet, RecipePhoto } from "./Photos.tsx";
+import { AuthImg } from "./AuthImg.tsx";
 
 /**
  * Groups, part two: people added by email (who join with a tap after signing in) and meals the
@@ -389,7 +390,7 @@ function macroLine(meal: SharedMeal, t: ReturnType<typeof useT>): string {
 
 /** A soft tile with the meal's first letter, tinted from its name so a list without photos still reads at a glance. */
 function MealThumb({ meal, large = false }: { meal: SharedMeal; large?: boolean }) {
-  if (meal.image) return <img className={`meal-thumb${large ? " large" : ""}`} src={meal.image.url} alt={large ? meal.image.alt : ""} loading="lazy" crossOrigin="use-credentials" />;
+  if (meal.image) return <AuthImg className={`meal-thumb${large ? " large" : ""}`} src={meal.image.url} alt={large ? meal.image.alt : ""} loading="lazy" />;
   let hash = 0;
   for (const ch of meal.title) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return (

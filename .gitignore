@@ -20,3 +20,4 @@ __pycache__/
 
 # Saved hosted-test session (a live login cookie): never commit
 .auth/
+apps/ios/www/

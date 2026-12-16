@@ -5,6 +5,7 @@ import { Icon } from "./icons.tsx";
 import { LanguagePicker } from "./LanguagePicker.tsx";
 import { rememberConnect } from "./Connect.tsx";
 import { t as translate, useT } from "../i18n.ts";
+import { IS_NATIVE } from "../native.ts";
 
 export function SignIn() {
   const { setAccount, online } = useApp();
@@ -25,7 +26,7 @@ export function SignIn() {
 
   useEffect(() => {
     if (!online) return;
-    void api.signInMethods().then((r) => setGoogle(r.methods.includes("google")), () => setGoogle(false));
+    void api.signInMethods().then((r) => setGoogle(!IS_NATIVE && r.methods.includes("google")), () => setGoogle(false));
   }, [online]);
 
   async function continueWithGoogle() {

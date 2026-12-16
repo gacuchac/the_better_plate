@@ -53,11 +53,11 @@ export function createApp() {
   app.use(
     "*",
     cors({
-      origin: config.corsOrigins,
+      origin: config.allowedOrigins,
       credentials: true,
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type", "If-Match", "If-None-Match", "X-Request-Id", "X-Act-As"],
-      exposeHeaders: ["ETag", "X-Request-Id", "Retry-After"],
+      exposeHeaders: ["ETag", "X-Request-Id", "Retry-After", "set-auth-token"],
       maxAge: 600,
     }),
   );
@@ -103,7 +103,16 @@ export function createApp() {
         if (!origin || !config.corsOrigins.includes(origin)) throw new ApiError(403, "redirect_not_allowed", `${key} must point to this app`);
       }
     }
-    return auth.handler(c.req.raw);
+    const res = await auth.handler(c.req.raw);
+    // The bearer plugin puts the session token on every response that sets the session cookie.
+    // Only the native app needs it; web pages keep the httpOnly cookie and never see the token.
+    const origin = c.req.header("origin");
+    if (res.headers.has("set-auth-token") && !(origin && config.nativeAppOrigins.includes(origin))) {
+      const headers = new Headers(res.headers);
+      headers.delete("set-auth-token");
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    }
+    return res;
   });
 
   app.use("/v1/*", csrfMiddleware);

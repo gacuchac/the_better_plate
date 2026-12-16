@@ -15,6 +15,7 @@ import { LanguagePicker } from "./LanguagePicker.tsx";
 import { GoalsSection, PeriodTotals } from "./Goals.tsx";
 import { WaterToday } from "./Water.tsx";
 import { dateLocale, formatQty, nutrientName, t as translate, useT, type MessageKey } from "../i18n.ts";
+import { AuthImg } from "./AuthImg.tsx";
 
 const STATE_LABEL: Record<LocalRecipe["state"], MessageKey> = {
   synced: "sync.synced",
@@ -149,7 +150,7 @@ function RecipeCard({ recipe }: { recipe: LocalRecipe }) {
     <li>
       <a className="recipe-card" href={`#/recipe/${recipe.id}`} data-testid="recipe-card">
         {recipe.body.image ? (
-          <img className="monogram recipe-thumb" src={imageUrl(recipe.body.image.id)} alt="" loading="lazy" crossOrigin="use-credentials" />
+          <AuthImg className="monogram recipe-thumb" src={imageUrl(recipe.body.image.id)} alt="" loading="lazy" />
         ) : (
           <span className="monogram" aria-hidden="true">
             {recipe.body.title.trim().charAt(0).toUpperCase() || "?"}

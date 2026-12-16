@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { emailOTP, jwt } from "better-auth/plugins";
+import { bearer, emailOTP, jwt } from "better-auth/plugins";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { config } from "./config.ts";
 import { pool } from "./db/pool.ts";
@@ -24,7 +24,7 @@ export const authOptions = {
   basePath: "/v1/auth",
   baseURL: config.publicApiUrl,
   secret: config.sessionSecret,
-  trustedOrigins: config.corsOrigins,
+  trustedOrigins: config.allowedOrigins,
   telemetry: { enabled: false },
   user: { modelName: "users" },
   session: {
@@ -73,6 +73,10 @@ export const authOptions = {
   // The JWT plugin's session-to-JWT endpoint isn't needed; it only signs connector tokens here.
   disabledPaths: ["/token"],
   plugins: [
+    // The iPhone app can't keep the cookie (its web view blocks it across sites), so it sends the
+    // signed session token as "Authorization: Bearer". Only signed tokens are accepted, and the
+    // token is handed out only to the native app's origin (see app.ts). ADR-016.
+    bearer({ requireSignature: true }),
     jwt({ jwt: { issuer: `${config.publicApiUrl}/v1/auth`, audience: MCP_RESOURCE } }),
     // Lets Claude, ChatGPT and other MCP clients sign in to The Better Plate (OAuth 2.1 with PKCE,
     // dynamic client registration) and act in the person's kitchen with the scopes they approve.

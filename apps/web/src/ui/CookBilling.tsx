@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CookMealSummary, CookReceipt, CookReceiptBody, CookReceiptSummary, CookShareParts, CookShareStatus, CookSharedMeal, CookSharedStatement, CookStatement, CookStatementList, GroupCookedMeal, MyCook, MyCookInvite } from "@betterplate/contracts";
-import { api } from "../api.ts";
+import { api, authedFetch } from "../api.ts";
 import { useT } from "../i18n.ts";
 import { formatDay } from "../meals.ts";
 import { useApp } from "../store.tsx";
@@ -12,7 +12,7 @@ import { photoToBase64 } from "./PhotoImport.tsx";
 
 /** Fetches a signed-in file (receipt photo, CSV) so it works when the API is on another origin. */
 async function authedBlob(url: string): Promise<Blob> {
-  const res = await fetch(url, { credentials: "include" });
+  const res = await authedFetch(url);
   if (!res.ok) throw new Error(String(res.status));
   return res.blob();
 }
