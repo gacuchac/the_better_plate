@@ -107,6 +107,9 @@ export function App() {
   // An assistant (Claude, ChatGPT) asking to connect; sign-in above comes first when needed.
   const connectMatch = /^\/connect(\/login)?\?(.+)$/.exec(route);
   if (connectMatch) {
+    // A remembered account isn't a session: going back to the authorization server before the
+    // server confirms one sends it straight back here, over and over, until it rate-limits.
+    if (!accountChecked) return <p className="hint pad">{t("app.opening")}</p>;
     return (
       <>
         {connectMatch[1] ? <ResumeConnect query={connectMatch[2]!} /> : <ConnectConsent query={connectMatch[2]!} />}

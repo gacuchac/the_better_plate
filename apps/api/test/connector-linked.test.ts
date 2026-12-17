@@ -137,6 +137,12 @@ describe("connector: linked accounts", () => {
     expect((await ok(token, "list_accounts")).linked).toEqual([]);
   });
 
+  it("asks new connections for the linked-accounts scope while the feature is on", async () => {
+    const res = await call("/mcp", { method: "POST", json: {} });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toMatch(/scope="[^"]*accounts:linked[^"]*"/);
+  });
+
   it("offers neither account nor list_accounts while the feature is off", async () => {
     const features = config.features as { linkedAccounts: boolean };
     const ben = await signIn();
@@ -146,6 +152,7 @@ describe("connector: linked accounts", () => {
       const tools = (await rpc(token, "tools/list")).tools as { name: string; inputSchema: { properties?: Record<string, unknown> } }[];
       expect(tools.map((t) => t.name)).not.toContain("list_accounts");
       expect(tools.filter((t) => "account" in (t.inputSchema.properties ?? {}))).toEqual([]);
+      expect((await call("/mcp", { method: "POST", json: {} })).headers.get("www-authenticate")).not.toContain("accounts:linked");
     } finally {
       features.linkedAccounts = true;
     }

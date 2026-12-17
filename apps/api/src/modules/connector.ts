@@ -59,6 +59,9 @@ async function signingKeys(refresh = false) {
   return jwksCache.set;
 }
 
+/** Every scope a connecting app may ask for, linked accounts included while that feature is on. */
+const connectorScopes = () => [...CONNECTOR_SCOPES, ...linkedScopes(), "offline_access"];
+
 export interface ConnectorAuth {
   userId: string;
   clientId: string;
@@ -74,7 +77,9 @@ export class ConnectorAuthError extends Error {
     super(message);
   }
   get challenge() {
-    return `Bearer resource_metadata="${RESOURCE_METADATA_URL}", error="${this.error}", error_description="${this.message}"`;
+    // The scopes to ask for (MCP clients use this first, then scopes_supported), so a new
+    // connection asks for every scope this server offers, linked accounts included when on.
+    return `Bearer resource_metadata="${RESOURCE_METADATA_URL}", scope="${connectorScopes().join(" ")}", error="${this.error}", error_description="${this.message}"`;
   }
 }
 
@@ -621,7 +626,7 @@ const enabled = () => {
 const resourceMetadata = () => ({
   resource: MCP_RESOURCE,
   authorization_servers: [ISSUER],
-  scopes_supported: [...CONNECTOR_SCOPES, ...linkedScopes(), "offline_access"],
+  scopes_supported: connectorScopes(),
   bearer_methods_supported: ["header"],
   resource_name: "The Better Plate",
   resource_documentation: `${config.publicAppUrl}/#/connect`,
@@ -643,8 +648,12 @@ for (const path of ["/.well-known/oauth-authorization-server/v1/auth", "/.well-k
   });
 }
 
-connectorRoutes.all("/v1/auth/oauth2/*", async (_c, next) => {
+connectorRoutes.all("/v1/auth/oauth2/*", async (c, next) => {
   enabled();
+  // Which scopes an app asks for when it connects: names only, so a missing scope can be traced.
+  if (c.req.method === "GET" && c.req.path.endsWith("/oauth2/authorize")) {
+    console.info(JSON.stringify({ level: "info", msg: "oauth_authorize", requestId: c.get("requestId"), clientId: c.req.query("client_id") ?? null, scope: c.req.query("scope") ?? null }));
+  }
   await next();
 });
 
