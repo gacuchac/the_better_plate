@@ -65,12 +65,14 @@ jobs:
         working-directory: apps/ios
         run: pnpm run sync
 
-      - name: Build the app for the simulator (unsigned)
+      # "Sign to Run Locally" (ad hoc, no Apple account): an unsigned app gets no Keychain access in the simulator.
+      - name: Build the app for the simulator (no Apple account)
         working-directory: apps/ios/ios/App
         run: |
+          set -o pipefail
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -40
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build | tail -40
           test -d "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
 
       - name: Boot a simulator and install the app
@@ -104,6 +106,19 @@ jobs:
           done
           test -n "$CODE" || { echo "no sign-in code arrived"; exit 1; }
           maestro --device "$UDID" test --test-output-dir shots -e CODE="$CODE" -e EMAIL="$REVIEW_EMAIL" 2-sign-in.yaml
+
+      - name: Diagnostics after a failed walkthrough
+        if: failure()
+        run: |
+          echo "::group::Screen contents (Maestro hierarchy)"
+          maestro --device "$UDID" hierarchy | jq -r '.. | objects | .attributes? // empty | (.text // empty), (.accessibilityText // empty)' | grep -v '^$' | head -150 || true
+          echo "::endgroup::"
+          echo "::group::App console (last 10 minutes)"
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'process == "App"' | grep -E '⚡️|bp:|rror|Keychain|34018' | tail -80 || true
+          echo "::endgroup::"
+          echo "::group::API log"
+          tail -80 api.log || true
+          echo "::endgroup::"
 
       - name: Final simulator screenshot
         if: always()

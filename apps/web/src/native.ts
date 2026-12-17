@@ -34,9 +34,14 @@ export async function initNative(): Promise<void> {
 export async function saveToken(next: string | null): Promise<void> {
   if (!IS_NATIVE || next === token) return;
   token = next;
-  const { SecureStoragePlugin } = await import("capacitor-secure-storage-plugin");
-  if (next) await SecureStoragePlugin.set({ key: TOKEN_KEY, value: next });
-  else await SecureStoragePlugin.remove({ key: TOKEN_KEY }).catch(() => undefined);
+  try {
+    const { SecureStoragePlugin } = await import("capacitor-secure-storage-plugin");
+    if (next) await SecureStoragePlugin.set({ key: TOKEN_KEY, value: next });
+    else await SecureStoragePlugin.remove({ key: TOKEN_KEY }).catch(() => undefined);
+  } catch (err) {
+    // Keep this session signed in even if the Keychain refuses; the next launch asks to sign in again.
+    console.warn("bp: could not save the session in the Keychain", err);
+  }
 }
 
 /** Native share sheet in the app; the browser's where it has one. False when nothing could share. */
