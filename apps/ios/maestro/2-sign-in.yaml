@@ -9,10 +9,19 @@ appId: com.thebetterplate.app
     optional: true
 - tapOn: "Sign in"
 - extendedWaitUntil:
-    visible: "I'm 18 or older"
+    visible: "How The Better Plate handles your data"
     timeout: 30000
 - takeScreenshot: 02-privacy-notice
+# The notice runs several screens; the adult confirmation and Agree sit at the end.
+- scrollUntilVisible:
+    element: "I'm 18 or older"
+    direction: DOWN
+    timeout: 60000
 - tapOn: "I'm 18 or older"
+- scrollUntilVisible:
+    element: "Agree and continue"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "Agree and continue"
 - extendedWaitUntil:
     visible: "Let's cook something"
