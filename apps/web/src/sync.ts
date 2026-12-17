@@ -205,7 +205,7 @@ export class SyncEngine {
     const ops = await tx.objectStore("outbox").index("byEntity").getAll(id);
     await tx.objectStore("feedback").delete(id);
     const unsentCreate = ops.find((o) => o.type === "log.create" && !this.inFlight.has(o.opId));
-    if (unsentCreate) {
+    if (unsentCreate || existing?.neverSaved) {
       // Never reached the server: the log and anything said about it go together.
       for (const op of ops) if (!this.inFlight.has(op.opId)) await tx.objectStore("outbox").delete(op.opId);
       await tx.objectStore("logs").delete(id);
@@ -242,7 +242,7 @@ export class SyncEngine {
     const existing = await tx.objectStore("water").get(id);
     const ops = await tx.objectStore("outbox").index("byEntity").getAll(id);
     const unsentCreate = ops.find((o) => o.type === "water.create" && !this.inFlight.has(o.opId));
-    if (unsentCreate) {
+    if (unsentCreate || existing?.neverSaved) {
       for (const op of ops) if (!this.inFlight.has(op.opId)) await tx.objectStore("outbox").delete(op.opId);
       await tx.objectStore("water").delete(id);
     } else if (existing) {
@@ -634,7 +634,9 @@ export class SyncEngine {
           if (local.deleted && later.length === 0) await logs.delete(local.id);
           else if (!local.deleted) await logs.put({ ...local, state: "synced" });
         } else if (result.status === "rejected") {
-          await logs.put({ ...local, deleted: false, state: "rejected", rejection: result.error?.message ?? "Rejected" });
+          // A refused create never reached the server, so removing it later is a local drop.
+          const neverSaved = local.neverSaved || sent?.type.endsWith(".create") === true;
+          await logs.put({ ...local, deleted: false, state: "rejected", rejection: result.error?.message ?? "Rejected", neverSaved });
         }
       }
       await tx.done;

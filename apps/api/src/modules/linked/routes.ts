@@ -281,7 +281,7 @@ linkedRoutes.openapi(
     const { who, before, limit } = c.req.valid("query");
     const where = who === "others" ? "a.account_user_id = $1" : "a.actor_user_id = $1 and a.account_user_id <> $1";
     const { rows } = await pool.query<ActivityRow>(
-      `select a.*, u.name as account_name from linked_activity a join "users" u on u.id = a.account_user_id
+      `select a.*, coalesce(nullif(trim(u.name), ''), u.email) as account_name from linked_activity a join "users" u on u.id = a.account_user_id
         where ${where} and ($2::timestamptz is null or a.created_at < $2) order by a.created_at desc, a.id desc limit $3`,
       [user.id, before ?? null, limit + 1],
     );
