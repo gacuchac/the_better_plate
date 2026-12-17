@@ -30,6 +30,13 @@ describe("native app sign-in (bearer)", () => {
     expect(recipe.status).toBeLessThan(300);
   });
 
+  it("lets the app send its token across origins (CORS preflight allows Authorization)", async () => {
+    const pre = await call("/v1/me", { method: "OPTIONS", headers: { origin: NATIVE, "access-control-request-method": "GET", "access-control-request-headers": "authorization" } });
+    expect(pre.status).toBeLessThan(300);
+    expect(pre.headers.get("access-control-allow-origin")).toBe(NATIVE);
+    expect((pre.headers.get("access-control-allow-headers") ?? "").toLowerCase()).toContain("authorization");
+  });
+
   it("never hands the token to web pages, which keep the httpOnly cookie", async () => {
     const email = `web-${crypto.randomUUID()}@example.test`;
     await call("/v1/auth/email-otp/send-verification-otp", { method: "POST", json: { email, type: "sign-in" } });

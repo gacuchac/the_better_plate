@@ -111,10 +111,10 @@ jobs:
         if: failure()
         run: |
           echo "::group::Screen contents (Maestro hierarchy)"
-          maestro --device "$UDID" hierarchy | jq -r '.. | objects | .attributes? // empty | (.text // empty), (.accessibilityText // empty)' | grep -v '^$' | head -150 || true
+          MAESTRO_DRIVER_STARTUP_TIMEOUT=180000 maestro --device "$UDID" hierarchy | jq -r '.. | objects | .attributes? // empty | (.text // empty), (.accessibilityText // empty)' | grep -v '^$' | head -150 || true
           echo "::endgroup::"
           echo "::group::App console (last 10 minutes)"
-          xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'process == "App"' | grep -E '⚡️|bp:|rror|Keychain|34018' | tail -80 || true
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'process == "App"' | grep -v 'com.apple.dt.xctest' | grep -E '⚡️|bp:|Keychain|34018|WebContent|Error' | tail -80 || true
           echo "::endgroup::"
           echo "::group::API log"
           tail -80 api.log || true

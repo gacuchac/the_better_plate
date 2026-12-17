@@ -56,7 +56,7 @@ export function createApp() {
       origin: config.allowedOrigins,
       credentials: true,
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowHeaders: ["Content-Type", "If-Match", "If-None-Match", "X-Request-Id", "X-Act-As"],
+      allowHeaders: ["Content-Type", "Authorization", "If-Match", "If-None-Match", "X-Request-Id", "X-Act-As"],
       exposeHeaders: ["ETag", "X-Request-Id", "Retry-After", "set-auth-token"],
       maxAge: 600,
     }),
