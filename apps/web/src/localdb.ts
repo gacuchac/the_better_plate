@@ -85,6 +85,8 @@ export interface LocalLog {
   /** Server's immutable snapshot once acknowledged; before that the device computes a preview. */
   nutrition?: RecipeNutritionDto;
   rejection?: string;
+  /** True when the server refused to create it, so it exists only on this device. */
+  neverSaved?: boolean;
   deleted?: boolean;
   createdAt: string;
 }
@@ -95,6 +97,8 @@ export interface LocalWater {
   body: WaterLogBody;
   state: "pending" | "synced" | "rejected";
   rejection?: string;
+  /** True when the server refused to create it, so it exists only on this device. */
+  neverSaved?: boolean;
   deleted?: boolean;
   createdAt: string;
 }

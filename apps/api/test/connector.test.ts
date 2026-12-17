@@ -95,6 +95,7 @@ describe("Claude/ChatGPT connector (MCP with OAuth)", () => {
     const res = await mcp(null, "initialize");
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toContain('resource_metadata="http://localhost:4000/.well-known/oauth-protected-resource/mcp"');
+    expect(res.headers.get("www-authenticate")).toMatch(/scope="[^"]*kitchen:read[^"]*offline_access"/);
     expect((await mcp("not-a-token", "tools/list")).status).toBe(401);
   });
 

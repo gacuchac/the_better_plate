@@ -131,4 +131,22 @@ describe("SyncEngine: people, preferences and groups", () => {
     await engine.forgetGroupRecipes(new Set([stay]));
     expect((await engine.listRecipes()).map((x) => x.body.title).sort()).toEqual(["Mine", "Still in group"]);
   });
+
+  it("drops an eaten meal or a drink the server refused to save, without asking the server again", async () => {
+    const refused = { status: "rejected" as const, error: { code: "not_shared", message: "This isn't shared with you" } };
+    const server = stubServer((op) => (op.type === "log.create" || op.type === "water.create" ? refused : {}));
+    const engine = await engineWith(server);
+    const logId = await engine.logMeal({ plannedMealId: null, recipeId: null, recipe, servings: 1, slot: "lunch", localDate: "2026-11-02", eatenAt: "2026-11-02T12:00:00-03:00" });
+    const waterId = await engine.logWater({ amountMl: 250, localDate: "2026-11-02", drankAt: "2026-11-02T12:00:00-03:00" });
+    await engine.syncNow();
+    expect(engine.status).toBe("attention");
+    expect(await engine.listLogs()).toEqual([expect.objectContaining({ id: logId, state: "rejected", neverSaved: true })]);
+    await engine.deleteLog(logId);
+    await engine.deleteWater(waterId);
+    await engine.syncNow();
+    expect(await engine.listLogs()).toEqual([]);
+    expect(await engine.listWater()).toEqual([]);
+    expect(server.batches.flatMap((b) => b.operations).map((o) => o.type)).toEqual(["log.create", "water.create"]);
+    expect(engine.status).toBe("synced");
+  });
 });

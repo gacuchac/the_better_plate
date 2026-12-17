@@ -120,6 +120,8 @@ describe("linked accounts: requests", () => {
     expect(annLog.find((e: { action: string }) => e.action === "recipe.save")).toMatchObject({ actor: { name: ben.email }, via: "app", targetId: null });
     const benLog = (await (await ben.request("/v1/linked-accounts/activity?who=me")).json()).entries;
     expect(benLog.map((e: { action: string }) => e.action)).toContain("recipe.save");
+    // Ann has no display name, so Ben's list names her account by its email.
+    expect(benLog[0]).toMatchObject({ account: { id: annId, name: ann.email } });
 
     // Ann turns recipes off: takes effect on Ben's next request.
     const patched = await ann.request(`/v1/linked-accounts/${link.id}`, { method: "PATCH", json: { permissions: perms({ plans: "view" }) } });
