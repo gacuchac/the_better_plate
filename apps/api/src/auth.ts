@@ -98,8 +98,13 @@ export const authOptions = {
       allowedAttempts: 5,
       storeOTP: "hashed",
       rateLimit: { window: 60, max: 3 * config.rateLimitMultiplier },
+      // App Review account (ADR-016): its sign-in code is fixed and no email is sent. Every other
+      // address, and every other code type, gets a random code as usual.
+      generateOTP: ({ email, type }) =>
+        type === "sign-in" && config.reviewSignIn && email.toLowerCase() === config.reviewSignIn.email ? config.reviewSignIn.code : undefined,
       async sendVerificationOTP({ email, otp, type }) {
         if (type !== "sign-in" && type !== "email-verification") return;
+        if (config.reviewSignIn && email.toLowerCase() === config.reviewSignIn.email) return;
         await sendEmail({
           to: email,
           subject: `Your Better Plate code: ${otp}`,

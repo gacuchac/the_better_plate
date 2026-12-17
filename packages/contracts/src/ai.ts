@@ -250,6 +250,8 @@ export const AiSettingsSchema = z.object({
     dailyImageLimit: z.number().int(),
     imagesToday: z.number().int(),
   }),
+  /** Providers the person allowed to receive their messages, recipes, meals and photos. The included companion is OpenAI. */
+  consented: z.array(AiProviderSchema),
   providers: z.array(
     z.object({
       provider: AiProviderSchema,

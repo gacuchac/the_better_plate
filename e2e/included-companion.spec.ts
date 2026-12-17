@@ -21,6 +21,8 @@ test("an invited account uses the included companion without its own key", async
   await expect(panel.getByTestId("companion-included")).toContainText(/Included with your account: \d+ of 500/);
   await panel.getByLabel("Ask me to build a recipe").fill("Make me a chicken recipe");
   await panel.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByTestId("ai-consent")).toContainText("sends OpenAI");
+  await page.getByTestId("ai-consent").getByRole("button", { name: "Allow" }).click();
   await expect(panel).toContainText("g of protein per serving", { timeout: 20_000 });
   // Same tools as an own key: the companion opens the saved recipe itself.
   await expect(page).toHaveURL(/#\/recipe\/[0-9a-f-]{36}$/);

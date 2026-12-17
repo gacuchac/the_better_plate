@@ -5,7 +5,7 @@ import { runMaintenance } from "../src/jobs.ts";
 import sharp from "sharp";
 import { keywords } from "../src/modules/images.ts";
 import { fetchPublicFile, isPublicAddress } from "../src/lib/public-fetch.ts";
-import { call, type Client, signIn } from "./helpers.ts";
+import { call, type Client, signIn, allowAi } from "./helpers.ts";
 // @ts-expect-error plain JS test server
 import { startMockOpenverse } from "../../../scripts/mock-openverse.mjs";
 
@@ -18,6 +18,7 @@ const NON_COMMERCIAL = "33333333-3333-4333-8333-333333333333";
 beforeAll(async () => {
   mock = await startMockOpenverse(4191);
   [alice, bob] = await Promise.all([signIn(), signIn()]);
+  await Promise.all([allowAi(alice), allowAi(bob)]);
 });
 afterAll(async () => {
   mock.close();

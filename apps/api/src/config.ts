@@ -111,6 +111,15 @@ function loadConfig() {
     if (origin === "*" || /^https?:/i.test(origin)) throw new Error("API_NATIVE_APP_ORIGINS must list app origins such as capacitor://localhost, not * or web origins");
   }
 
+  // App Review sign-in (ADR-016, guideline 2.1): one fixed address signs in with a fixed code, because a
+  // reviewer can't read our email. Off unless both are set. The address should hold demo data only.
+  const reviewEmail = process.env.REVIEW_SIGN_IN_EMAIL?.trim().toLowerCase() || "";
+  const reviewCode = process.env.REVIEW_SIGN_IN_CODE?.trim() || "";
+  if (Boolean(reviewEmail) !== Boolean(reviewCode)) throw new Error("Set both REVIEW_SIGN_IN_EMAIL and REVIEW_SIGN_IN_CODE, or neither");
+  if (reviewCode && !/^\d{6}$/.test(reviewCode)) throw new Error("REVIEW_SIGN_IN_CODE must be 6 digits");
+  if (reviewCode && /^(\d)\1{5}$|^(012345|123456|234567|345678|456789|987654|654321)$/.test(reviewCode)) throw new Error("REVIEW_SIGN_IN_CODE is too easy to guess");
+  if (reviewEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(reviewEmail)) throw new Error("REVIEW_SIGN_IN_EMAIL must be an email address");
+
   const sessionSecret = required("SESSION_SECRET");
   if (Buffer.byteLength(sessionSecret) < 32) throw new Error("SESSION_SECRET must be at least 32 bytes");
   if (!isLocal && !publicApiUrl.startsWith("https://")) throw new Error("PUBLIC_API_URL must use https outside local");
@@ -164,6 +173,8 @@ function loadConfig() {
     corsOrigins,
     /** Origins of the native apps; they may call the API with a bearer token (ADR-016). */
     nativeAppOrigins,
+    /** App Review account: this address signs in with this fixed code and gets no email (ADR-016). */
+    reviewSignIn: reviewEmail ? { email: reviewEmail, code: reviewCode } : null,
     /** Every origin allowed to call the API from a browser or app web view. */
     allowedOrigins: [...corsOrigins, ...nativeAppOrigins],
     databaseUrl: required("DATABASE_URL"),

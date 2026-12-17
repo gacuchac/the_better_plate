@@ -47,6 +47,8 @@ export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   "PUT /v1/ai/settings": owner,
   "PUT /v1/ai/credentials/{provider}": owner,
   "DELETE /v1/ai/credentials/{provider}": owner,
+  "PUT /v1/ai/consent/{provider}": owner,
+  "DELETE /v1/ai/consent/{provider}": owner,
 
   // catalog: public data
   "GET /v1/catalog/bundle": pub,
@@ -61,6 +63,9 @@ export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   "GET /v1/community/{communityId}/image": view("recipes"),
   "POST /v1/community/{communityId}/save": change("recipe.save", "recipes"),
   "POST /v1/community/{communityId}/report": owner,
+  "POST /v1/community/{communityId}/block": owner,
+  "GET /v1/community-blocks": owner,
+  "DELETE /v1/community-blocks": owner,
   "GET /v1/recipes/{id}/community": view("recipes"),
   "PUT /v1/recipes/{id}/community": owner,
   "DELETE /v1/recipes/{id}/community": owner,

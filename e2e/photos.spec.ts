@@ -110,6 +110,7 @@ test("find a recipe photo by describing it, with credit; generate one on your ke
 
   // Generated on the person's own OpenAI key (fake key in local runs), labelled AI-generated.
   expect((await page.request.put(`${API}/v1/ai/credentials/openai`, { data: { apiKey: "fake-local-openai-0000" }, headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
+  expect((await page.request.put(`${API}/v1/ai/consent/openai`, { headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
   await page.reload();
   await page.getByRole("button", { name: "Change photo" }).click();
   await expect(sheet.getByRole("heading", { name: "Or generate one with AI" })).toBeVisible();
@@ -142,6 +143,7 @@ test("the companion adds an openly licensed photo and can undo it", async ({ pag
   await addIngredient(page, "chicken breast raw", "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw");
   await saveAndSync(page);
   expect((await page.request.put(`${API}/v1/ai/credentials/anthropic`, { data: { apiKey: "fake-local-e2e-photo" }, headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
+  expect((await page.request.put(`${API}/v1/ai/consent/anthropic`, { headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
   await page.reload();
 
   await page.getByTestId("companion-open").click();

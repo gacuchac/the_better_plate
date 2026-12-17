@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { AiProvider, AiSettings as Settings } from "@betterplate/contracts";
 import { track } from "../activity.ts";
-import { api, ApiRequestError } from "../api.ts";
+import { api, ApiRequestError, askToAllowAi } from "../api.ts";
 import { useT } from "../i18n.ts";
 import { useApp } from "../store.tsx";
+import { AI_PROVIDER_NAMES } from "./AiConsent.tsx";
 import { publishAiSettings } from "./Companion.tsx";
 import { EmptyState } from "./common.tsx";
 import { ConnectedApps } from "./Connect.tsx";
@@ -78,6 +79,34 @@ export function AiSettings() {
       {head}
       <p className="hint">{t("ai.intro")}</p>
       <p className="hint">{t("ai.privacy")}</p>
+
+      <section className="ai-provider" data-testid="ai-consents">
+        <h2>{t("ai.consentTitle")}</h2>
+        {(["openai", "anthropic"] as const).map((p) =>
+          settings.consented.includes(p) ? (
+            <p key={p} className="hint" data-testid={`ai-consent-${p}`}>
+              {t("ai.consentOn", { provider: AI_PROVIDER_NAMES[p] })}{" "}
+              <button
+                type="button"
+                className="btn-link danger"
+                onClick={() => {
+                  if (!confirm(t("ai.consentStopConfirm", { provider: AI_PROVIDER_NAMES[p] }))) return;
+                  void run(() => api.stopAi(p));
+                }}
+              >
+                {t("ai.consentStop", { provider: AI_PROVIDER_NAMES[p] })}
+              </button>
+            </p>
+          ) : (
+            <p key={p} className="hint" data-testid={`ai-consent-${p}`}>
+              {t("ai.consentOff", { provider: AI_PROVIDER_NAMES[p] })}{" "}
+              <button type="button" className="btn-link" onClick={() => void askToAllowAi(p).then((s) => s && apply(s), () => setError(t("ai.offline")))}>
+                {t("ai.consentAllow", { provider: AI_PROVIDER_NAMES[p] })}
+              </button>
+            </p>
+          ),
+        )}
+      </section>
 
       {settings.house.status !== "off" && (
         <section className="ai-provider" data-testid="ai-included">
