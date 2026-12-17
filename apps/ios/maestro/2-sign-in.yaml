@@ -26,17 +26,23 @@ appId: com.thebetterplate.app
 - extendedWaitUntil:
     visible: "Let's cook something"
     timeout: 30000
-- takeScreenshot: 03-kitchen
-- tapOn: "Explore"
+- takeScreenshot: 03-home
+- tapOn: "Kitchen"
 - waitForAnimationToEnd
-- takeScreenshot: 04-explore
+- takeScreenshot: 04-kitchen
+- tapOn: "Create"
+- waitForAnimationToEnd
+- takeScreenshot: 05-create
+- tapOn: "Groups"
+- waitForAnimationToEnd
+- takeScreenshot: 06-groups
 - tapOn: "You"
 - waitForAnimationToEnd
-- takeScreenshot: 05-you
+- takeScreenshot: 07-you
 # Relaunch without clearing state: the Keychain session must survive a restart.
 - stopApp
 - launchApp
 - extendedWaitUntil:
     visible: "Let's cook something"
     timeout: 60000
-- takeScreenshot: 06-still-signed-in-after-restart
+- takeScreenshot: 08-still-signed-in-after-restart
