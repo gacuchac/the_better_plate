@@ -165,6 +165,38 @@ describe("community recipes", () => {
     expect((await ann.request(`/v1/community/${listing.communityId}`)).status).toBe(200);
   });
 
+  it("lets a reader block whoever shared a listing, and show them again", async () => {
+    const [ann, ben, cal] = await Promise.all([signIn(), signIn(), signIn()]);
+    const first = await share(ann, (await recipe(ann, "Ann's rice", [rice])).id);
+    const second = await share(ann, (await recipe(ann, "Ann's lentils", [lentils])).id);
+    const block = (who: Client, id: string) => who.request(`/v1/community/${id}/block`, { method: "POST" });
+    const count = async (who: Client) => (await (await who.request("/v1/community-blocks")).json()).count as number;
+
+    expect((await block(ann, first.communityId!)).status).toBe(404);
+    expect((await block(ben, uuid())).status).toBe(404);
+    expect(await count(ben)).toBe(0);
+    expect((await block(ben, first.communityId!)).status).toBe(204);
+    expect((await block(ben, first.communityId!)).status).toBe(404);
+    expect(await count(ben)).toBe(1);
+
+    // Every listing by that author is gone for Ben, and only for Ben.
+    for (const id of [first.communityId!, second.communityId!]) {
+      expect((await ben.request(`/v1/community/${id}`)).status).toBe(404);
+      expect((await ben.request(`/v1/community/${id}/save`, { method: "POST" })).status).toBe(404);
+      expect((await cal.request(`/v1/community/${id}`)).status).toBe(200);
+    }
+    const benHome = await home(ben);
+    expect(benHome.trending.map((t) => t.communityId)).not.toContain(second.communityId);
+    expect(benHome.adventure?.communityId).not.toBe(second.communityId);
+    expect(benHome.adventure?.communityId).not.toBe(first.communityId);
+    expect((await home(cal)).trending.map((t) => t.communityId)).toContain(second.communityId);
+    expect((await ann.request(`/v1/community/${first.communityId}`)).status).toBe(200);
+
+    expect((await ben.request("/v1/community-blocks", { method: "DELETE" })).status).toBe(204);
+    expect(await count(ben)).toBe(0);
+    expect((await ben.request(`/v1/community/${second.communityId}`)).status).toBe(200);
+  });
+
   it("suggests something unlike what the person cooks, never their own or one they saved", async () => {
     const [ann, eve] = await Promise.all([signIn(), signIn()]);
     const riceListing = await share(ann, (await recipe(ann, "More rice", [rice])).id);

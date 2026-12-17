@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { config } from "../src/config.ts";
 import { pool } from "../src/db/pool.ts";
-import { call, type Client, findFood, signIn } from "./helpers.ts";
+import { call, type Client, findFood, signIn, allowAi } from "./helpers.ts";
 
 // Cooking for others and recipes from photos through the connector, the way Claude or ChatGPT
 // would call them. Photos are read by the fake model (labelled fixtures in fake-vision.ts).
@@ -24,6 +24,7 @@ const b64url = (b: Buffer) => b.toString("base64url");
 
 beforeAll(async () => {
   [alice, bob] = await Promise.all([signIn(), signIn()]);
+  await Promise.all([allowAi(alice), allowAi(bob)]);
   Object.assign(house, { apiKey: "fake-local-house", dailyImports: 50, monthlyBudgetUsd: 1000, allowedEmails: new Set([alice.email.toLowerCase(), bob.email.toLowerCase()]) });
   photo = (await sharp({ create: { width: 600, height: 1400, channels: 3, background: { r: 255, g: 255, b: 250 } } }).jpeg().toBuffer()).toString("base64");
   chicken = await findFood("Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw");

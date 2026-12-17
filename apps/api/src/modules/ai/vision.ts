@@ -4,6 +4,7 @@ import { config } from "../../config.ts";
 import { pool } from "../../db/pool.ts";
 import { ApiError, type AuthUser } from "../../lib/http.ts";
 import { openKey } from "./byok.ts";
+import { requireAiConsent } from "./consent.ts";
 import { fakeRead } from "./fake-vision.ts";
 import { isFakeKey } from "./fake.ts";
 import { openaiFetch } from "./providers.ts";
@@ -56,6 +57,7 @@ export async function readKeyFor(user: AuthUser): Promise<ReadKey> {
   );
   const own = rows[0];
   if (own && config.byokKey) {
+    await requireAiConsent(user.id, own.provider);
     return { provider: own.provider, apiKey: openKey({ ciphertext: own.ciphertext, iv: own.iv, authTag: own.auth_tag }, user.id, own.provider), model: own.model, house: false };
   }
   const h = config.house;
@@ -67,6 +69,7 @@ export async function readKeyFor(user: AuthUser): Promise<ReadKey> {
   if ((await importsToday(user.id)) >= h.dailyImports) {
     throw new ApiError(429, "ai_daily_import_limit", `You used today's ${h.dailyImports} included photo reads; it resets tomorrow, or connect your own AI key`);
   }
+  await requireAiConsent(user.id, "openai");
   return { provider: "openai", apiKey: h.apiKey, model: h.importModel, house: true };
 }
 

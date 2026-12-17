@@ -217,6 +217,66 @@ const REASONS: { value: CommunityReason; label: MessageKey }[] = [
   { value: "other", label: "community.reasonOther" },
 ];
 
+/** Hides everything the listing's author shares from this reader (App Store 1.2). The author stays anonymous and isn't told. */
+function BlockSheet({ communityId, onClose }: { communityId: string; onClose: () => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function block() {
+    setBusy(true);
+    try {
+      await api.blockCommunityAuthor(communityId);
+      track("Blocked someone in the community");
+      navigate("/home");
+    } catch (err) {
+      setProblem(problemText(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet title={t("community.blockTitle")} onClose={onClose}>
+      <p className="hint">{t("community.blockBody")}</p>
+      <div className="sheet-actions">
+        <button type="button" className="btn-primary" disabled={busy} data-testid="community-block-confirm" onClick={() => void block()}>
+          {t("community.blockConfirm")}
+        </button>
+      </div>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+    </Sheet>
+  );
+}
+
+/** On the You screen: how many people this person blocked in the community, and a way to undo it. Hidden when none. */
+export function CommunityBlocks() {
+  const { online, account } = useApp();
+  const t = useT();
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!online || !account) return;
+    api.communityBlocks().then((r) => setCount(r.count), () => setCount(0));
+  }, [online, account]);
+  if (count === 0) return null;
+  return (
+    <p className="hint" data-testid="community-blocks">
+      {t("community.blockedCount", { n: count })}{" "}
+      <button
+        type="button"
+        className="btn-link"
+        onClick={() => {
+          if (!confirm(t("community.unblockConfirm"))) return;
+          void api.unblockCommunity().then(() => setCount(0), () => undefined);
+        }}
+      >
+        {t("community.unblockAll")}
+      </button>
+    </p>
+  );
+}
+
 function ReportSheet({ communityId, onClose }: { communityId: string; onClose: () => void }) {
   const t = useT();
   const [reason, setReason] = useState<CommunityReason>("not_food");
@@ -270,6 +330,7 @@ export function CommunityRecipePage({ id }: { id: string }) {
   const [state, setState] = useState<{ status: "loading" } | { status: "ok"; recipe: CommunityRecipe } | { status: "gone" } | { status: "error"; message: string }>({ status: "loading" });
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
 
   useEffect(() => {
     track("Opened a community recipe");
@@ -343,9 +404,15 @@ export function CommunityRecipePage({ id }: { id: string }) {
             <Icon name="flag" size={16} /> {t("community.report")}
           </button>
         )}
+        {!recipe.mine && (
+          <button type="button" className="btn-link" data-testid="community-block" onClick={() => setBlocking(true)}>
+            <Icon name="stop" size={16} /> {t("community.block")}
+          </button>
+        )}
       </div>
       <SnapshotDetails recipe={recipe} />
       {reporting && <ReportSheet communityId={id} onClose={() => setReporting(false)} />}
+      {blocking && <BlockSheet communityId={id} onClose={() => setBlocking(false)} />}
     </article>
   );
 }

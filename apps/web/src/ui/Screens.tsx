@@ -7,6 +7,7 @@ import { storageInfo, type LocalRecipe } from "../localdb.ts";
 import type { SyncStatus } from "../sync.ts";
 import { useApp, useSyncStatus } from "../store.tsx";
 import { localDate, formatDay } from "../meals.ts";
+import { CommunityBlocks } from "./Community.tsx";
 import { downloadJson, EmptyState, navigate, Sheet } from "./common.tsx";
 import { Icon } from "./icons.tsx";
 import { Today } from "./Today.tsx";
@@ -362,6 +363,7 @@ export function You() {
             <span className="row-text"><span className="row-label">{t("lang.label")}</span><LanguagePicker id="you-language" hideLabel /></span>
           </li>
         </ul>
+        <CommunityBlocks />
       </section>
 
       <h2 className="section-h">{t("you.yourData")}</h2>

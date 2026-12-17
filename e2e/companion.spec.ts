@@ -26,6 +26,11 @@ test("the AI companion builds a recipe, logs a meal and asks before deleting, wi
   await expect(panel).toContainText("You can undo anything I save");
   await panel.getByLabel("Ask me to build a recipe").fill("Make me a chicken recipe");
   await panel.getByRole("button", { name: "Send" }).click();
+  // Nothing goes to Anthropic until the person allows it (App Store 5.1.2).
+  const consent = page.getByTestId("ai-consent");
+  await expect(consent).toContainText("To answer, The Better Plate sends Anthropic what you type");
+  await shot(page, info, "ai-consent", "Before the first message: what goes to Anthropic, with its privacy policy; Allow or Not now");
+  await consent.getByRole("button", { name: "Allow" }).click();
   await expect(panel).toContainText("g of protein per serving", { timeout: 20_000 });
   const create = panel.locator('[data-tool="save_recipe"]');
   await expect(create).toHaveAttribute("data-status", "done");

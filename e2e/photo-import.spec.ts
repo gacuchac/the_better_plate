@@ -27,6 +27,7 @@ function pagePng(w: number, h: number): Buffer {
 test("reads a recipe from a photo, makes you fix what it couldn't tell, and saves it as your recipe", async ({ page }, info) => {
   await signIn(page, newEmail("import"));
   expect((await page.request.put(`${API}/v1/ai/credentials/openai`, { data: { apiKey: "fake-local-openai-import" }, headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
+  expect((await page.request.put(`${API}/v1/ai/consent/openai`, { headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
   await page.getByRole("button", { name: "New recipe" }).click();
   await expect(page.getByTestId("import-offer")).toBeVisible();
   await shot(page, info, "import-offer", "New recipe: offer to read it from a photo");
