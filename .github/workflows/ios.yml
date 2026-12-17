@@ -75,8 +75,11 @@ jobs:
 
       - name: Boot a simulator and install the app
         run: |
-          UDID=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))] | last | .udid')
+          # A standard one-screen iPhone, newest runtime: prefer "iPhone NN Pro", then any plain "iPhone NN".
+          DEVICES=$(xcrun simctl list devices available -j | jq '[.devices | to_entries[] | select(.key | test("iOS")) | .value[]]')
+          UDID=$(echo "$DEVICES" | jq -r '[.[] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid // empty')
+          [ -n "$UDID" ] || UDID=$(echo "$DEVICES" | jq -r '[.[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid // empty')
+          test -n "$UDID" || { echo "$DEVICES" | jq -r '.[].name'; exit 1; }
           echo "Using simulator $UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
@@ -100,7 +103,7 @@ jobs:
             [ -n "$CODE" ] && break; sleep 1
           done
           test -n "$CODE" || { echo "no sign-in code arrived"; exit 1; }
-          maestro --device "$UDID" test --test-output-dir shots -e CODE="$CODE" 2-sign-in.yaml
+          maestro --device "$UDID" test --test-output-dir shots -e CODE="$CODE" -e EMAIL="$REVIEW_EMAIL" 2-sign-in.yaml
 
       - name: Final simulator screenshot
         if: always()

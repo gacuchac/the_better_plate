@@ -3,7 +3,10 @@ appId: com.thebetterplate.app
 ---
 - tapOn: "Code"
 - inputText: ${CODE}
-- hideKeyboard
+# The number pad has no dismiss key: tap the hint text above the field to close it.
+- tapOn:
+    text: ".*${EMAIL}.*"
+    optional: true
 - tapOn: "Sign in"
 - extendedWaitUntil:
     visible: "I'm 18 or older"
