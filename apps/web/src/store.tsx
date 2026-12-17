@@ -23,6 +23,8 @@ import {
   type LocalRecipe,
 } from "./localdb.ts";
 import { SyncEngine } from "./sync.ts";
+import { saveToken } from "./native.ts";
+import { clearImageCache } from "./ui/AuthImg.tsx";
 
 const ACCOUNT_KEY = "bp.account";
 const LIVE_PULL_MS = 5000;
@@ -403,6 +405,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const id = account ? signedInIdOf(account) : undefined;
     await api.signOut().catch(() => {});
+    await saveToken(null);
+    clearImageCache();
     setActingAs(null);
     await forgetLinkedDbs();
     localStorage.removeItem(ACCOUNT_KEY);

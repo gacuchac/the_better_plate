@@ -370,6 +370,7 @@ export const es: Messages = {
   "mealSheet.logFine": "Se guarda primero en este dispositivo y luego se sincroniza. La nutrición es una estimación con datos del USDA para la receta tal como está ahora.",
   "cook.timer": "Temporizador",
   "cook.timesUp": "Se acabó el tiempo",
+  "cook.timerAlert": "Tu temporizador de cocina terminó.",
   "cook.reset": "Reiniciar",
   "cook.pause": "Pausar",
   "cook.start": "Iniciar",

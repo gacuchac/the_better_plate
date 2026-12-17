@@ -104,6 +104,12 @@ function loadConfig() {
   const corsOrigins = list(process.env.API_CORS_ALLOWED_ORIGINS);
   if (corsOrigins.length === 0) corsOrigins.push(new URL(publicAppUrl).origin);
   if (corsOrigins.includes("*")) throw new Error("API_CORS_ALLOWED_ORIGINS must list exact origins, not *");
+  // The iPhone app (Capacitor) runs its bundled web build at capacitor://localhost and signs in with a
+  // bearer token instead of a cookie (ADR-016). Empty string turns native sign-in off.
+  const nativeAppOrigins = list(process.env.API_NATIVE_APP_ORIGINS ?? "capacitor://localhost");
+  for (const origin of nativeAppOrigins) {
+    if (origin === "*" || /^https?:/i.test(origin)) throw new Error("API_NATIVE_APP_ORIGINS must list app origins such as capacitor://localhost, not * or web origins");
+  }
 
   const sessionSecret = required("SESSION_SECRET");
   if (Buffer.byteLength(sessionSecret) < 32) throw new Error("SESSION_SECRET must be at least 32 bytes");
@@ -156,6 +162,10 @@ function loadConfig() {
     publicAppUrl,
     publicApiUrl,
     corsOrigins,
+    /** Origins of the native apps; they may call the API with a bearer token (ADR-016). */
+    nativeAppOrigins,
+    /** Every origin allowed to call the API from a browser or app web view. */
+    allowedOrigins: [...corsOrigins, ...nativeAppOrigins],
     databaseUrl: required("DATABASE_URL"),
     sessionSecret,
     usdaApiKey: process.env.USDA_FDC_API_KEY?.trim() || process.env.USDA_API_KEY?.trim() || "DEMO_KEY",

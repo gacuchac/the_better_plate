@@ -11,6 +11,7 @@ import { ALLERGEN_LABEL, AllergenAlert, listedAllergens, PreferencesForm } from 
 import { weekStart } from "./Shopping.tsx";
 import { AddByEmailSheet, InvitesForMe, PendingRows, SharedMeals } from "./SharedMeals.tsx";
 import { GroupCookedMeals } from "./CookBilling.tsx";
+import { shareContent } from "../native.ts";
 
 const ROLE_LABEL: Record<GroupMember["role"], MessageKey> = { owner: "groups.roleOwner", admin: "groups.roleAdmin", member: "groups.roleMember" };
 
@@ -462,7 +463,11 @@ export function GroupScreen({ id }: { id: string }) {
             <button
               type="button"
               className="btn-primary"
-              onClick={() => void (navigator.share ? navigator.share({ url: sheet.link }).catch(() => {}) : navigator.clipboard?.writeText(sheet.link).catch(() => {}))}
+              onClick={() =>
+                void shareContent({ url: sheet.link }).then(async (shared) => {
+                  if (!shared) await navigator.clipboard?.writeText(sheet.link).catch(() => {});
+                })
+              }
             >
               <Icon name="share" size={18} /> {t("groups.shareLink")}
             </button>

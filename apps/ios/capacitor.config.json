@@ -1,0 +1,18 @@
+{
+  "appId": "com.thebetterplate.app",
+  "appName": "The Better Plate",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "presentationOptions": ["sound", "banner", "list"]
+    },
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "backgroundColor": "#FAFBF9"
+    }
+  }
+}

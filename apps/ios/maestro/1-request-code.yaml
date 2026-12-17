@@ -1,0 +1,17 @@
+# Simulator walkthrough, part 1: open the app and ask for an emailed sign-in code.
+# CI reads the code from the local API's dev mailbox, then runs part 2 with it.
+appId: com.thebetterplate.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Cook what you love, know what's in it"
+    timeout: 90000
+- takeScreenshot: 01-sign-in
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: "Email me a sign-in code"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000

@@ -48,6 +48,7 @@ import type { PhotoSearchResult, RecipeImage, AiProvider, AiSettings, AiSettings
 import type { FoodRecord, NutrientDefinition } from "@betterplate/nutrition";
 import { trackFailedRequest } from "./activity.ts";
 import { API_URL } from "./env.ts";
+import { authToken, IS_NATIVE, saveToken } from "./native.ts";
 
 /**
  * The linked account this device is working in (ADR-015), or null for the signed-in person's own.
@@ -69,6 +70,21 @@ export class ApiRequestError extends Error {
 export class NetworkError extends Error {}
 
 /**
+ * fetch with the signed-in session: the cookie on the web, the bearer token in the iPhone app (ADR-016),
+ * whose web view can't keep the API's cookie. Picks up a new token whenever the server sends one.
+ */
+export async function authedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  if (!IS_NATIVE) return fetch(url, { ...init, credentials: "include" });
+  const headers = new Headers(init.headers);
+  const token = authToken();
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  const res = await fetch(url, { ...init, headers, credentials: "omit" });
+  const next = res.headers.get("set-auth-token");
+  if (next) await saveToken(next);
+  return res;
+}
+
+/**
  * own: always the signed-in person's own account. as: this account exactly (null for your own),
  * for work that belongs to one account's copy, like sync, whatever the device switched to since.
  */
@@ -83,7 +99,7 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown; ow
   }
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...init, body, headers, credentials: "include" });
+    res = await authedFetch(`${API_URL}${path}`, { ...init, body, headers });
   } catch (err) {
     throw new NetworkError((err as Error).message);
   }
