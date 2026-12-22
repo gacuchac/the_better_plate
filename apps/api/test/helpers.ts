@@ -47,3 +47,11 @@ export async function findFood(query: string): Promise<string> {
   if (!body.foods[0]) throw new Error(`no food for ${query}`);
   return body.foods[0].id;
 }
+
+/** Records the person's OK to send their data to AI providers, as the app asks before the first AI call. */
+export async function allowAi(client: Client, providers: ("anthropic" | "openai")[] = ["anthropic", "openai"]): Promise<void> {
+  for (const provider of providers) {
+    const res = await client.request(`/v1/ai/consent/${provider}`, { method: "PUT" });
+    if (res.status !== 200) throw new Error(`consent failed: ${res.status}`);
+  }
+}

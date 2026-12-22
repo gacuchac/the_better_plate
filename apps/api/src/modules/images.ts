@@ -15,6 +15,7 @@ import { config } from "../config.ts";
 import { pool } from "../db/pool.ts";
 import { ApiError, type AppEnv, rateLimit, requireUser, signedInUser } from "../lib/http.ts";
 import { openKey } from "./ai/byok.ts";
+import { requireAiConsent } from "./ai/consent.ts";
 import { isFakeKey } from "./ai/fake.ts";
 import { openaiFetch } from "./ai/providers.ts";
 import { houseState } from "./ai/routes.ts";
@@ -382,6 +383,7 @@ imageRoutes.openapi(
     );
     let bytes: Buffer, mime: "image/webp" | "image/png", model: string;
     if (rows[0]) {
+      await requireAiConsent(user.id, "openai");
       const apiKey = openKey({ ciphertext: rows[0].ciphertext, iv: rows[0].iv, authTag: rows[0].auth_tag }, user.id, "openai");
       ({ bytes, mime, model } = await generate(apiKey, prompt));
       await pool.query(
@@ -397,6 +399,7 @@ imageRoutes.openapi(
       if (house.imagesToday >= house.dailyImageLimit) {
         throw new ApiError(429, "ai_daily_image_limit", `You made today's ${house.dailyImageLimit} included photos; it resets tomorrow, or connect your own OpenAI key`);
       }
+      await requireAiConsent(user.id, "openai");
       ({ bytes, mime, model } = await generate(config.house.apiKey, prompt));
       await pool.query(
         `insert into ai_house_usage (user_id, day, model, images) values ($1, current_date, $2, 1)

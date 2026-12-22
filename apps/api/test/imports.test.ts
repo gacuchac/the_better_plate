@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { RecipeImportSchema, textFingerprint } from "@betterplate/contracts";
 import { config } from "../src/config.ts";
 import { pool } from "../src/db/pool.ts";
-import { call, type Client, signIn } from "./helpers.ts";
+import { call, type Client, signIn, allowAi } from "./helpers.ts";
 
 /**
  * Recipes read from photos. The fake model answers every photo with the same labelled fixture
@@ -18,6 +18,7 @@ let photo: string;
 
 beforeAll(async () => {
   [cook, other] = await Promise.all([signIn(), signIn()]);
+  await Promise.all([allowAi(cook), allowAi(other)]);
   Object.assign(house, { apiKey: "fake-local-house", dailyImports: 2, monthlyBudgetUsd: 1000, allowedEmails: new Set([cook.email.toLowerCase()]) });
   // A synthetic "page" with an EXIF block, to check nothing of it is kept.
   const png = await sharp({ create: { width: 900, height: 1200, channels: 3, background: { r: 250, g: 248, b: 240 } } })
@@ -98,6 +99,16 @@ describe("recipe photo import", () => {
     const over = await read(cook);
     expect(over.status).toBe(429);
     expect((await over.json()).error.code).toBe("ai_daily_import_limit");
+  });
+
+  it("reads nothing until the person allows the provider", async () => {
+    const hana = await signIn();
+    expect((await hana.request("/v1/ai/credentials/openai", { method: "PUT", json: { apiKey: "fake-local-openai-5678" } })).status).toBe(200);
+    const refused = await read(hana);
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error).toMatchObject({ code: "ai_consent_required", details: { provider: "openai" } });
+    await allowAi(hana, ["openai"]);
+    expect((await read(hana)).status).toBe(200);
   });
 
   it("uses the person's own key without counting against the included cap", async () => {

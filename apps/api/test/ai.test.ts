@@ -4,7 +4,7 @@ import { config } from "../src/config.ts";
 import { pool } from "../src/db/pool.ts";
 import { openKey, sealKey } from "../src/modules/ai/byok.ts";
 import { houseSpendThisMonth } from "../src/modules/ai/routes.ts";
-import { call, type Client, signIn } from "./helpers.ts";
+import { allowAi, call, type Client, signIn } from "./helpers.ts";
 
 const FAKE_KEY = "fake-local-test-key-9z9z";
 let alice: Client;
@@ -14,6 +14,7 @@ const context = { route: "/kitchen", today, language: "en" as const };
 
 beforeAll(async () => {
   [alice, bob] = await Promise.all([signIn(), signIn()]);
+  await Promise.all([allowAi(alice), allowAi(bob)]);
 });
 afterAll(() => pool.end());
 
@@ -128,6 +129,38 @@ describe("AI companion turns", () => {
   });
 });
 
+describe("AI consent (App Store 5.1.2)", () => {
+  it("sends nothing to a provider until the person allows it, and stops again when they withdraw", async () => {
+    const gina = await signIn();
+    expect((await gina.request("/v1/ai/credentials/anthropic", { method: "PUT", json: { apiKey: FAKE_KEY } })).status).toBe(200);
+    const say = () => turn(gina, { conversation: [], input: { type: "message", text: "hi", context } });
+
+    const refused = await say();
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error).toMatchObject({ code: "ai_consent_required", details: { provider: "anthropic" } });
+
+    const allowed = AiSettingsSchema.parse(await (await gina.request("/v1/ai/consent/anthropic", { method: "PUT" })).json());
+    expect(allowed.consented).toEqual(["anthropic"]);
+    expect((await say()).status).toBe(200);
+    expect((await (await gina.request("/v1/me/export")).json()).aiCompanion.consents).toEqual([expect.objectContaining({ provider: "anthropic" })]);
+
+    // Allowing one provider doesn't allow the other: the included companion runs on OpenAI.
+    const house = config.house as { apiKey: string; allowedEmails: "*" | Set<string> };
+    const saved = { ...house };
+    Object.assign(house, { apiKey: "fake-local-house", allowedEmails: new Set([gina.email.toLowerCase()]) });
+    try {
+      const viaHouse = await gina.request("/v1/ai/turn", { method: "POST", json: { provider: "house", conversation: [], input: { type: "message", text: "hi", context } } });
+      expect(viaHouse.status).toBe(403);
+      expect((await viaHouse.json()).error.details).toEqual({ provider: "openai" });
+    } finally {
+      Object.assign(house, saved);
+    }
+
+    expect(AiSettingsSchema.parse(await (await gina.request("/v1/ai/consent/anthropic", { method: "DELETE" })).json()).consented).toEqual([]);
+    expect((await say()).status).toBe(403);
+  });
+});
+
 describe("included companion (owner's key, capped)", () => {
   const house = config.house as { apiKey: string; dailyRequests: number; dailyImages: number; monthlyBudgetUsd: number; allowedEmails: "*" | Set<string> };
   const saved = { ...house };
@@ -137,6 +170,7 @@ describe("included companion (owner's key, capped)", () => {
 
   beforeAll(async () => {
     [carol, dave] = await Promise.all([signIn(), signIn()]);
+    await Promise.all([allowAi(carol), allowAi(dave)]);
     Object.assign(house, { apiKey: "fake-local-house", dailyRequests: 2, monthlyBudgetUsd: 1000, allowedEmails: new Set([carol.email.toLowerCase()]) });
   });
   afterAll(() => Object.assign(house, saved));
@@ -199,6 +233,7 @@ describe("included companion (owner's key, capped)", () => {
 
   it("has every feature of an own key: all tools, and generated photos within their own daily cap", async () => {
     const erin = await signIn();
+    await allowAi(erin);
     Object.assign(house, { dailyRequests: 100, dailyImages: 2, allowedEmails: new Set([erin.email.toLowerCase()]) });
     const res = await erin.request("/v1/ai/turn", { method: "POST", json: { provider: "house", conversation: [], input: { type: "message", text: "open the kitchen", context } } });
     expect(res.status).toBe(200);
@@ -224,6 +259,7 @@ describe("included companion (owner's key, capped)", () => {
 
     // Not invited: no included photos either.
     const frank = await signIn();
+    await allowAi(frank);
     const refused = await frank.request("/v1/images/generate", { method: "POST", json: { prompt: "lemon chicken", alt: "x" } });
     expect(refused.status).toBe(404);
     expect((await refused.json()).error.code).toBe("not_connected");

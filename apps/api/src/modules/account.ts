@@ -143,7 +143,7 @@ async function exportLinked(userId: string) {
 /** Everything stored about one account, as data the person can keep or take elsewhere. */
 export async function exportAccount(userId: string) {
   const q = <T extends object>(sql: string) => pool.query<T & Record<string, never>>(sql, [userId]).then((r) => r.rows as T[]);
-  const [users, logins, sessions, recipes, revisions, plans, logs, shares, reports, consents, aiKeys, aiSettings, aiUsage, images, houseUsage, connectedApps, goals] = await Promise.all([
+  const [users, logins, sessions, recipes, revisions, plans, logs, shares, reports, consents, aiKeys, aiSettings, aiConsents, aiUsage, images, houseUsage, connectedApps, goals] = await Promise.all([
     q<{ id: string; email: string; name: string; emailVerified: boolean; createdAt: Date }>(`select id, email, name, "emailVerified", "createdAt" from "users" where id = $1`),
     q<{ providerId: string; createdAt: Date }>(`select "providerId", "createdAt" from "accounts" where "userId" = $1 order by "createdAt"`),
     q<{ createdAt: Date; expiresAt: Date; ipAddress: string | null; userAgent: string | null }>(`select "createdAt", "expiresAt", "ipAddress", "userAgent" from "sessions" where "userId" = $1 order by "createdAt"`),
@@ -164,6 +164,7 @@ export async function exportAccount(userId: string) {
     ),
     q<{ provider: string; key_hint: string; model: string; created_at: Date }>("select provider, key_hint, model, created_at from ai_credentials where user_id = $1 order by created_at"),
     q<{ active_provider: string | null; daily_request_limit: number }>("select active_provider, daily_request_limit from ai_settings where user_id = $1"),
+    q<{ provider: string; consented_at: Date }>("select provider, consented_at from ai_consents where user_id = $1 order by provider"),
     q<{ day: Date; requests: number; input_tokens: string; output_tokens: string }>("select day, requests, input_tokens, output_tokens from ai_usage where user_id = $1 order by day"),
     q<{ id: string; kind: string; mime: string; bytes: Buffer; credit: unknown; generator: unknown; rights_confirmed_at: Date | null; upload_source: string | null; created_at: Date }>(
       "select id, kind, mime, bytes, credit, generator, rights_confirmed_at, upload_source, created_at from recipe_images where user_id = $1 order by created_at",
@@ -225,6 +226,8 @@ export async function exportAccount(userId: string) {
     aiCompanion: {
       connections: aiKeys.map((k) => ({ provider: k.provider, keyHint: k.key_hint, model: k.model, connectedAt: k.created_at.toISOString() })),
       settings: aiSettings[0] ? { activeProvider: aiSettings[0].active_provider, dailyRequestLimit: aiSettings[0].daily_request_limit } : null,
+      // Providers you allowed to receive your messages, recipes, meals and photos, and when.
+      consents: aiConsents.map((k) => ({ provider: k.provider, consentedAt: k.consented_at.toISOString() })),
       dailyUsage: aiUsage.map((u) => ({ day: u.day.toISOString().slice(0, 10), requests: u.requests, inputTokens: Number(u.input_tokens), outputTokens: Number(u.output_tokens) })),
       includedDailyUsage: houseUsage.map((u) => ({ day: u.day.toISOString().slice(0, 10), model: u.model, requests: u.requests, inputTokens: Number(u.input_tokens), outputTokens: Number(u.output_tokens), images: u.images, imports: (u as { imports?: number }).imports ?? 0 })),
     },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { call, signIn } from "./helpers.ts";
 import { devOutbox } from "../src/lib/mailer.ts";
+import { config } from "../src/config.ts";
 
 // The iPhone app (Capacitor) runs at capacitor://localhost and signs in with a bearer token (ADR-016).
 const NATIVE = "capacitor://localhost";
@@ -70,5 +71,33 @@ describe("native app sign-in (bearer)", () => {
     expect(evil.status).toBe(403);
     const social = await call("/v1/auth/sign-in/social", { method: "POST", json: { provider: "google", callbackURL: `${NATIVE}/` }, headers: { origin: NATIVE } });
     expect(social.status).toBe(403);
+  });
+});
+
+describe("App Review account (fixed sign-in code)", () => {
+  const review = { email: "app-review@example.test", code: "418273" };
+
+  it("signs the review address in with its fixed code, sends it no email, and leaves everyone else random", async () => {
+    const mutable = config as { reviewSignIn: typeof review | null };
+    const before = mutable.reviewSignIn;
+    mutable.reviewSignIn = review;
+    try {
+      const sent = await call("/v1/auth/email-otp/send-verification-otp", { method: "POST", json: { email: "App-Review@example.test", type: "sign-in" }, headers: { origin: NATIVE } });
+      expect(sent.status).toBe(200);
+      expect(devOutbox(review.email)).toHaveLength(0);
+      const wrong = await call("/v1/auth/sign-in/email-otp", { method: "POST", json: { email: review.email, otp: "000000" }, headers: { origin: NATIVE } });
+      expect(wrong.status).toBeGreaterThanOrEqual(400);
+      const ok = await call("/v1/auth/sign-in/email-otp", { method: "POST", json: { email: review.email, otp: review.code }, headers: { origin: NATIVE } });
+      expect(ok.status).toBe(200);
+
+      const other = `someone-${crypto.randomUUID()}@example.test`;
+      await call("/v1/auth/email-otp/send-verification-otp", { method: "POST", json: { email: other, type: "sign-in" } });
+      const otherCode = /code: (\d{6})/.exec(devOutbox(other)[0]?.subject ?? "")?.[1];
+      expect(otherCode).toMatch(/^\d{6}$/);
+      const guess = await call("/v1/auth/sign-in/email-otp", { method: "POST", json: { email: other, otp: review.code === otherCode ? "000000" : review.code } });
+      expect(guess.status).toBeGreaterThanOrEqual(400);
+    } finally {
+      mutable.reviewSignIn = before;
+    }
   });
 });

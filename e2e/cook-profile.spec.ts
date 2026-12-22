@@ -72,6 +72,7 @@ async function newRecipe(page: Page) {
 test("a cook cooks for a client, adds a receipt, shares the meal and bills a statement", async ({ page, browser }, info) => {
   await signIn(page, newEmail("cook"));
   expect((await page.request.put(`${API}/v1/ai/credentials/openai`, { data: { apiKey: "fake-local-openai-cook" }, headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
+  expect((await page.request.put(`${API}/v1/ai/consent/openai`, { headers: { origin: "http://localhost:3100" } })).status()).toBe(200);
   await setUpCook(page, info);
   await shot(page, info, "cook-meals-empty", "Cooking home: meals, clients, receipts, statements and prices");
   await addClient(page, "Test client Ana", "No peanuts");

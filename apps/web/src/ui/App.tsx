@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { trackRoute } from "../activity.ts";
 import { useApp } from "../store.tsx";
+import { AiConsent } from "./AiConsent.tsx";
 import { navigate, StorageBanner, SyncChip, UpdateBanner, useRoute } from "./common.tsx";
 import { CheersPage } from "./Milestones.tsx";
 import { Cook } from "./Cook.tsx";
@@ -239,6 +240,7 @@ export function App() {
       </div>
       <ReportIssue route={route} />
       <Companion />
+      <AiConsent />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { pool } from "../../db/pool.ts";
 import { ApiError, type AppEnv, type AuthUser, rateLimit, requireUser, signedInUser } from "../../lib/http.ts";
 import { ErrorResponses } from "../common.ts";
 import { keyHint, openKey, sealKey } from "./byok.ts";
+import { consentedProviders, giveAiConsent, requireAiConsent, withdrawAiConsent } from "./consent.ts";
 import { adapterFor, checkConversation, type Native } from "./providers.ts";
 
 const PROVIDERS: AiProvider[] = ["anthropic", "openai"];
@@ -85,11 +86,12 @@ export async function houseState(user: AuthUser) {
 
 async function loadSettings(user: AuthUser) {
   const userId = user.id;
-  const [s, creds, requestsToday, house] = await Promise.all([
+  const [s, creds, requestsToday, house, consented] = await Promise.all([
     settingsRow(userId),
     pool.query<{ provider: AiProvider; key_hint: string; model: string; models: string[] }>("select provider, key_hint, model, models from ai_credentials where user_id = $1", [userId]),
     usageToday(userId),
     houseState(user),
+    consentedProviders(userId),
   ]);
   const byProvider = new Map(creds.rows.map((r) => [r.provider, r]));
   return {
@@ -98,6 +100,7 @@ async function loadSettings(user: AuthUser) {
     dailyRequestLimit: s.daily_request_limit,
     requestsToday,
     house,
+    consented,
     providers: PROVIDERS.map((provider) => {
       const c = byProvider.get(provider);
       return { provider, connected: !!c, keyHint: c?.key_hint ?? null, model: c?.model ?? null, models: c?.models ?? [] };
@@ -198,6 +201,35 @@ aiRoutes.openapi(
   },
 );
 
+aiRoutes.openapi(
+  createRoute({
+    method: "put", path: "/v1/ai/consent/{provider}", tags: ["ai"], summary: "Allow sending my messages, recipes, meals and photos to this AI provider",
+    description: "Recorded per provider before anything is sent to it (App Store guideline 5.1.2). The included companion runs on OpenAI.",
+    request: { params: ProviderParam },
+    responses: SettingsResponse,
+  }),
+  async (c) => {
+    requireUser(c);
+    const user = signedInUser(c);
+    await giveAiConsent(user.id, c.req.valid("param").provider);
+    return c.json(await loadSettings(user), 200);
+  },
+);
+
+aiRoutes.openapi(
+  createRoute({
+    method: "delete", path: "/v1/ai/consent/{provider}", tags: ["ai"], summary: "Stop sending anything to this AI provider",
+    request: { params: ProviderParam },
+    responses: SettingsResponse,
+  }),
+  async (c) => {
+    requireUser(c);
+    const user = signedInUser(c);
+    await withdrawAiConsent(user.id, c.req.valid("param").provider);
+    return c.json(await loadSettings(user), 200);
+  },
+);
+
 /** The client-held transcript plus one turn; ~1.5 MB leaves room for long conversations. */
 export const MAX_TURN_BYTES = 1_500_000;
 
@@ -232,6 +264,7 @@ aiRoutes.openapi(
       if (house.status === "off" || house.status === "not_invited") throw new ApiError(404, "not_connected", "Connect an AI provider in AI settings first");
       if (house.status === "budget_reached") throw new ApiError(429, "ai_house_budget", "The included companion is used up for this month; connect your own key in AI settings to keep going");
       if (house.requestsToday >= house.dailyLimit) throw new ApiError(429, "ai_daily_limit", "You reached today's included companion limit; it resets tomorrow");
+      await requireAiConsent(user.id, "openai");
       checkConversation("openai", conversation);
       const apiKey = config.house.apiKey;
       turn = await adapterFor("openai", apiKey).turn({ apiKey, model: config.house.model, system: SYSTEM_PROMPT, conversation, input: input(body) });
@@ -255,6 +288,7 @@ aiRoutes.openapi(
       );
       const cred = rows[0];
       if (!cred) throw new ApiError(404, "not_connected", "Connect an AI provider in AI settings first");
+      await requireAiConsent(user.id, body.provider);
       checkConversation(body.provider, conversation);
       const apiKey = openKey({ ciphertext: cred.ciphertext, iv: cred.iv, authTag: cred.auth_tag }, user.id, body.provider);
       turn = await adapterFor(body.provider, apiKey).turn({ apiKey, model: cred.model, system: SYSTEM_PROMPT, conversation, input: input(body) });

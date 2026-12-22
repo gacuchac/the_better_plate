@@ -81,7 +81,10 @@ export function toCard(r: CommunityRow, userId: string): CommunityCard {
 }
 
 /** Live listings everyone may see; the author also sees their own hidden one. */
-const VISIBLE = "unshared_at is null and (hidden_at is null or user_id = $1)";
+// Listings the reader may see: live, not hidden (unless their own) and not by a cook they blocked.
+const NOT_BLOCKED = (authorColumn: string) =>
+  `not exists (select 1 from community_blocks b where b.user_id = $1 and b.blocked_user_id = ${authorColumn})`;
+const VISIBLE = `unshared_at is null and (hidden_at is null or user_id = $1) and ${NOT_BLOCKED("community_recipes.user_id")}`;
 
 async function liveOwn(userId: string, recipeId: string): Promise<CommunityRow | null> {
   const { rows } = await pool.query<CommunityRow>("select * from community_recipes where recipe_id = $1 and user_id = $2 and unshared_at is null", [recipeId, userId]);
@@ -148,13 +151,13 @@ export async function readCommunity(userId: string, communityId: string): Promis
 /** Most saved by different people (not the author) in the window; newest listings fill the rest. */
 export async function trending(userId: string): Promise<CommunityCard[]> {
   const { rows } = await pool.query<CommunityRow & { saves: string }>(
-    `select c.*, count(s.user_id) filter (where s.created_at > now() - make_interval(days => $1) and s.user_id <> c.user_id) as saves
+    `select c.*, count(s.user_id) filter (where s.created_at > now() - make_interval(days => $2) and s.user_id <> c.user_id) as saves
        from community_recipes c left join community_saves s on s.community_id = c.id
-      where c.unshared_at is null and c.hidden_at is null
+      where c.unshared_at is null and c.hidden_at is null and ${NOT_BLOCKED("c.user_id")}
       group by c.id
       order by saves desc, c.created_at desc
-      limit $2`,
-    [TRENDING_WINDOW_DAYS, TRENDING_LIMIT],
+      limit $3`,
+    [userId, TRENDING_WINDOW_DAYS, TRENDING_LIMIT],
   );
   return rows.map((r) => toCard(r, userId));
 }
@@ -183,7 +186,7 @@ export async function adventure(userId: string, today: string): Promise<Communit
     ),
     pool.query<CommunityRow>(
       `select c.* from community_recipes c
-        where c.unshared_at is null and c.hidden_at is null and c.user_id <> $1
+        where c.unshared_at is null and c.hidden_at is null and c.user_id <> $1 and ${NOT_BLOCKED("c.user_id")}
           and not exists (select 1 from community_saves s where s.community_id = c.id and s.user_id = $1)
         order by c.created_at desc limit 200`,
       [userId],
@@ -263,6 +266,25 @@ export async function report(userId: string, communityId: string, reason: string
       [communityId, HIDE_AFTER_REPORTS],
     );
   });
+}
+
+/**
+ * Stops showing the reader anything by this listing's author. The author stays anonymous to the reader
+ * and isn't told. Blocking your own listing, or one that's gone, is not found.
+ */
+export async function blockAuthor(userId: string, communityId: string): Promise<void> {
+  const { rows } = await pool.query<{ user_id: string }>(`select user_id from community_recipes where id = $2 and ${VISIBLE}`, [userId, communityId]);
+  if (!rows[0] || rows[0].user_id === userId) throw new ApiError(404, "not_found", "This recipe is no longer shared");
+  await pool.query("insert into community_blocks (user_id, blocked_user_id) values ($1, $2) on conflict do nothing", [userId, rows[0].user_id]);
+}
+
+export async function blockedCount(userId: string): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>("select count(*) as n from community_blocks where user_id = $1", [userId]);
+  return Number(rows[0]?.n ?? 0);
+}
+
+export async function unblockAll(userId: string): Promise<void> {
+  await pool.query("delete from community_blocks where user_id = $1", [userId]);
 }
 
 // ---------- routes ----------
@@ -395,6 +417,39 @@ communityRoutes.openapi(
   async (c) => {
     requireCommunity();
     await report(requireUser(c).id, c.req.valid("param").communityId, c.req.valid("json").reason);
+    return c.body(null, 204);
+  },
+);
+
+communityRoutes.openapi(
+  createRoute({
+    method: "post", path: "/v1/community/{communityId}/block", tags: ["community"], summary: "Stop showing me recipes from whoever shared this one",
+    description: "Hides every community recipe by this listing's author from the reader. The author stays anonymous and isn't told.",
+    request: { params: CommunityParam },
+    responses: { 204: { description: "Blocked" }, ...ErrorResponses },
+  }),
+  async (c) => {
+    requireCommunity();
+    await blockAuthor(requireUser(c).id, c.req.valid("param").communityId);
+    return c.body(null, 204);
+  },
+);
+
+communityRoutes.openapi(
+  createRoute({
+    method: "get", path: "/v1/community-blocks", tags: ["community"], summary: "How many people I have blocked in the community",
+    responses: { 200: { description: "Count", ...json(z.object({ count: z.number().int() })) }, ...ErrorResponses },
+  }),
+  async (c) => c.json({ count: await blockedCount(requireUser(c).id) }, 200),
+);
+
+communityRoutes.openapi(
+  createRoute({
+    method: "delete", path: "/v1/community-blocks", tags: ["community"], summary: "Show recipes from everyone I blocked again",
+    responses: { 204: { description: "Unblocked" }, ...ErrorResponses },
+  }),
+  async (c) => {
+    await unblockAll(requireUser(c).id);
     return c.body(null, 204);
   },
 );

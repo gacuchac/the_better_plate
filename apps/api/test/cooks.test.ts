@@ -14,7 +14,7 @@ import { config } from "../src/config.ts";
 import { pool } from "../src/db/pool.ts";
 import { devOutbox } from "../src/lib/mailer.ts";
 import { spreadTax } from "../src/modules/cooks/billing.ts";
-import { call, type Client, findFood, signIn } from "./helpers.ts";
+import { call, type Client, findFood, signIn, allowAi } from "./helpers.ts";
 
 /**
  * Cook profile: who a cook may cook for and what they may know of them, meals with recipes,
@@ -64,6 +64,7 @@ async function meal(c: Client, target: Record<string, unknown>, extra: Record<st
 
 beforeAll(async () => {
   cook = await signIn();
+  await allowAi(cook);
   Object.assign(house, { apiKey: "fake-local-house", dailyImports: 50, monthlyBudgetUsd: 1000, allowedEmails: new Set([cook.email.toLowerCase()]) });
   chicken = await findFood("Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw");
   rice = await findFood("Rice, white, long-grain, regular, raw, enriched");

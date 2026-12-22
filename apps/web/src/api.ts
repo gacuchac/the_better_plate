@@ -66,6 +66,21 @@ export class ApiRequestError extends Error {
   }
 }
 
+/**
+ * Asks the person before anything goes to an AI provider (App Store guideline 5.1.2). The server answers
+ * 403 ai_consent_required until they allow that provider; AiConsent registers the question.
+ */
+let askAiConsent: ((provider: AiProvider) => Promise<boolean>) | null = null;
+export function onAiConsentNeeded(ask: ((provider: AiProvider) => Promise<boolean>) | null) {
+  askAiConsent = ask;
+}
+
+/** Shows the consent question from AI settings; records the yes. Resolves null when they said no. */
+export async function askToAllowAi(provider: AiProvider): Promise<AiSettings | null> {
+  if (!askAiConsent || !(await askAiConsent(provider))) return null;
+  return request<AiSettings>(`/v1/ai/consent/${provider}`, { method: "PUT", own: true });
+}
+
 /** Network failure (offline, DNS, server down) as opposed to an HTTP error answer. */
 export class NetworkError extends Error {}
 
@@ -88,7 +103,7 @@ export async function authedFetch(url: string, init: RequestInit = {}): Promise<
  * own: always the signed-in person's own account. as: this account exactly (null for your own),
  * for work that belongs to one account's copy, like sync, whatever the device switched to since.
  */
-async function request<T>(path: string, init: RequestInit & { json?: unknown; own?: boolean; as?: string | null } = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit & { json?: unknown; own?: boolean; as?: string | null; consentAsked?: boolean } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const target = init.own ? null : init.as !== undefined ? init.as : actingAs;
   if (target && !path.startsWith("/v1/auth/")) headers.set("x-act-as", target);
@@ -107,7 +122,12 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown; ow
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     trackFailedRequest(res.headers.get("x-request-id"));
-    const e = (data as { error?: { code?: string; message?: string; requestId?: string } }).error ?? {};
+    const e = (data as { error?: { code?: string; message?: string; requestId?: string; details?: { provider?: AiProvider } } }).error ?? {};
+    const provider = e.details?.provider;
+    if (res.status === 403 && e.code === "ai_consent_required" && provider && askAiConsent && !init.consentAsked && (await askAiConsent(provider))) {
+      await request<AiSettings>(`/v1/ai/consent/${provider}`, { method: "PUT", own: true });
+      return request<T>(path, { ...init, consentAsked: true });
+    }
     if (target && target === actingAs && res.status === 403 && e.code === "no_access") dispatchEvent(new Event(LINK_ENDED_EVENT));
     throw new ApiRequestError(res.status, e.code ?? `http_${res.status}`, e.message ?? data?.message ?? res.statusText, e.requestId);
   }
@@ -302,6 +322,11 @@ export const api = {
   updateAiSettings: (body: AiSettingsUpdate) => request<AiSettings>("/v1/ai/settings", { method: "PUT", json: body }),
   connectAi: (provider: AiProvider, apiKey: string) => request<AiSettings>(`/v1/ai/credentials/${provider}`, { method: "PUT", json: { apiKey } }),
   disconnectAi: (provider: AiProvider) => request<AiSettings>(`/v1/ai/credentials/${provider}`, { method: "DELETE" }),
+  allowAi: (provider: AiProvider) => request<AiSettings>(`/v1/ai/consent/${provider}`, { method: "PUT" }),
+  stopAi: (provider: AiProvider) => request<AiSettings>(`/v1/ai/consent/${provider}`, { method: "DELETE" }),
+  blockCommunityAuthor: (id: string) => request<void>(`/v1/community/${id}/block`, { method: "POST" }),
+  communityBlocks: () => request<{ count: number }>("/v1/community-blocks", { cache: "no-store" }),
+  unblockCommunity: () => request<void>("/v1/community-blocks", { method: "DELETE" }),
   aiTurn: (body: AiTurnRequest) => request<AiTurnResponse>("/v1/ai/turn", { method: "POST", json: body }),
   searchPhotos: (description: string) => request<{ results: PhotoSearchResult[] }>(`/v1/photos/search?q=${encodeURIComponent(description)}`, { cache: "no-store" }),
   importPhoto: (sourceId: string, alt?: string) => request<RecipeImage>("/v1/images/import", { method: "POST", json: { source: "openverse", sourceId, alt } }),
