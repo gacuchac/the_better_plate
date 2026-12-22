@@ -90,6 +90,10 @@ export const authOptions = {
       clientRegistrationDefaultApplicationType: "infer",
       // Every registered client may ask for the MCP resource; the person still approves each one.
       clientRegistrationDefaultResources: [MCP_RESOURCE],
+      // The resource row is stored once in the database; "merge" brings its allowed scopes up to
+      // this config on every boot. The default ("insertOnly") kept the first row forever, so a
+      // scope added later (accounts:linked) was silently dropped from every token.
+      resourceSeedMode: "merge",
       resources: [{ identifier: MCP_RESOURCE, accessTokenTtl: 900, allowedScopes: ["openid", "profile", "email", "offline_access", ...CONNECTOR_SCOPES, ...linkedScopes()] }],
     }),
     emailOTP({
